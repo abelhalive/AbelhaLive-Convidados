@@ -70,7 +70,8 @@ function dentroDaCota(id) {
 //  Chamadas à API da Abelha
 // ---------------------------------------------------------------------------
 async function api(metodo, caminho, corpo, extraCab = {}) {
-  const cab = { Authorization: 'Bearer ' + TOKEN, Accept: 'application/json', ...extraCab };
+  // alguns servidores (Apache/PHP) descartam o Authorization: o X-Api-Key vai junto
+  const cab = { Authorization: 'Bearer ' + TOKEN, 'X-Api-Key': TOKEN, Accept: 'application/json', ...extraCab };
   let body;
   if (corpo instanceof FormData) body = corpo;
   else if (corpo !== undefined) { body = JSON.stringify(corpo); cab['Content-Type'] = 'application/json'; }
