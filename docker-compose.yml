@@ -1,0 +1,64 @@
+# =============================================================================
+#  AbelhaLive — Convidados (sinalização + TURN)
+#
+#  Sobe dois containers, isolados dos outros serviços do VPS:
+#    abelhalive-convidados  → página do convidado + sinalização (porta interna 8090)
+#    abelhalive-turn        → coturn: ponte de vídeo para quem está em 4G/rede de empresa
+#
+#  Uso:  docker compose -p abelhalive up -d --build
+#  Antes, copie .env.exemplo para .env e preencha.
+#
+#  HTTPS: a porta 8090 deve ficar atrás do proxy que já existe no VPS
+#  (Traefik/Nginx/Caddy). Não abrimos 80/443 aqui para não brigar com outros serviços.
+# =============================================================================
+services:
+  abelhalive-convidados:
+    build: .
+    container_name: abelhalive-convidados
+    restart: unless-stopped
+    environment:
+      - PORTA=8090
+      - TURN_HOST=${TURN_HOST}
+      - TURN_PORTA=${TURN_PORTA:-3478}
+      - TURN_SEGREDO=${TURN_SEGREDO}
+    ports:
+      # só escuta localmente; o proxy HTTPS do VPS encaminha para cá
+      - "127.0.0.1:${PORTA_LOCAL:-8090}:8090"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8090/saude"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  abelhalive-turn:
+    image: coturn/coturn:4.8
+    container_name: abelhalive-turn
+    restart: unless-stopped
+    # rede do host: o TURN precisa do IP público e de uma faixa de portas UDP
+    network_mode: host
+    command:
+      - -n
+      - --listening-port=${TURN_PORTA:-3478}
+      - --external-ip=${TURN_HOST}
+      - --min-port=${TURN_PORTA_MIN:-49160}
+      - --max-port=${TURN_PORTA_MAX:-49260}
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SEGREDO}
+      - --realm=abelhalive
+      - --fingerprint
+      - --no-cli
+      - --no-tls
+      - --no-dtls
+      - --no-multicast-peers
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --total-quota=60
+      - --log-file=stdout
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }

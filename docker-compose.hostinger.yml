@@ -1,0 +1,67 @@
+# =============================================================================
+#  AbelhaLive — Convidados no VPS da Hostinger (Docker Manager + Traefik)
+#
+#  Usa só imagens oficiais (node e coturn). Ao iniciar, o container baixa a
+#  versão mais nova do repositório público abelhalive/AbelhaLive-Convidados.
+#  Atualizar = reiniciar o projeto no Docker Manager.
+#
+#  - HTTPS: o Traefik que já existe no VPS (Let's Encrypt), nenhuma porta 80/443 aqui
+#  - TURN: rede do host, porta 3478 (UDP/TCP) e 49160–49260/UDP
+#  - Variáveis no Docker Manager: TURN_HOST, TURN_SEGREDO
+# =============================================================================
+services:
+  convidados:
+    image: node:22-alpine
+    restart: unless-stopped
+    working_dir: /app
+    command: ["sh", "-c", "wget -qO- https://codeload.github.com/abelhalive/AbelhaLive-Convidados/tar.gz/refs/heads/main | tar xz --strip-components=1 -C /app && npm install --omit=dev --no-audit --no-fund --loglevel=error && exec node servidor.js"]
+    expose:
+      - "8090"
+    environment:
+      PORTA: 8090
+      TURN_HOST: ${TURN_HOST}
+      TURN_PORTA: 3478
+      TURN_SEGREDO: ${TURN_SEGREDO}
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.abelhalive.rule=Host(`abelhalive.srv1827357.hstgr.cloud`)
+      - traefik.http.routers.abelhalive.entrypoints=websecure
+      - traefik.http.routers.abelhalive.tls.certresolver=letsencrypt
+      - traefik.http.services.abelhalive.loadbalancer.server.port=8090
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8090/saude"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  turn:
+    image: coturn/coturn:4.8
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - -n
+      - --listening-port=3478
+      - --external-ip=${TURN_HOST}
+      - --min-port=49160
+      - --max-port=49260
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SEGREDO}
+      - --realm=abelhalive
+      - --fingerprint
+      - --no-cli
+      - --no-tls
+      - --no-dtls
+      - --no-multicast-peers
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --total-quota=60
+      - --log-file=stdout
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }

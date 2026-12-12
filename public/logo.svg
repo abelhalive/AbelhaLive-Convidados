@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1D1D22"/>
+      <stop offset="1" stop-color="#050506"/>
+    </linearGradient>
+    <linearGradient id="mel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFD15C"/>
+      <stop offset="0.45" stop-color="#FF8A00"/>
+      <stop offset="1" stop-color="#E2410B"/>
+    </linearGradient>
+    <linearGradient id="faixa" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.38"/>
+      <stop offset="0.35" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="1" stop-color="#7A1E00" stop-opacity="0.35"/>
+    </linearGradient>
+    <radialGradient id="brilho" cx="0.5" cy="0.62" r="0.5">
+      <stop offset="0" stop-color="#FF8A00" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#FF8A00" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="aoVivo" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FF5A4E"/>
+      <stop offset="1" stop-color="#D71920"/>
+    </radialGradient>
+    <clipPath id="colmeia">
+      <path d="M512 254 C600 254 650 320 662 392 C720 412 760 480 770 565 C808 595 830 660 830 770 L194 770 C194 660 216 595 254 565 C264 480 304 412 362 392 C374 320 424 254 512 254 Z"/>
+    </clipPath>
+  </defs>
+  <rect x="32" y="32" width="960" height="960" rx="224" fill="url(#fundo)"/>
+  <rect x="32" y="32" width="960" height="960" rx="224" fill="none" stroke="#FF8A00" stroke-opacity="0.2" stroke-width="6"/>
+  <ellipse cx="512" cy="600" rx="400" ry="330" fill="url(#brilho)"/>
+  <!-- ondas de transmissão saindo do topo da colmeia -->
+  <g fill="none" stroke="#FFC233" stroke-linecap="round">
+    <path d="M436 196 A110 110 0 0 1 588 196" stroke-width="22" stroke-opacity="0.95"/>
+    <path d="M392 146 A170 170 0 0 1 632 146" stroke-width="20" stroke-opacity="0.6"/>
+    <path d="M350 98 A230 230 0 0 1 674 98" stroke-width="18" stroke-opacity="0.3"/>
+  </g>
+  <!-- colmeia (skep) -->
+  <g clip-path="url(#colmeia)">
+    <rect x="150" y="240" width="724" height="560" fill="url(#mel)"/>
+    <g fill="url(#faixa)">
+      <rect x="150" y="254" width="724" height="88"/>
+      <rect x="150" y="342" width="724" height="88"/>
+      <rect x="150" y="430" width="724" height="88"/>
+      <rect x="150" y="518" width="724" height="88"/>
+      <rect x="150" y="606" width="724" height="88"/>
+      <rect x="150" y="694" width="724" height="88"/>
+    </g>
+    <g stroke="#5A1600" stroke-opacity="0.55" stroke-width="12" stroke-linecap="round">
+      <path d="M150 342 H874"/><path d="M150 430 H874"/><path d="M150 518 H874"/><path d="M150 606 H874"/><path d="M150 694 H874"/>
+    </g>
+  </g>
+  <!-- base -->
+  <rect x="168" y="762" width="688" height="58" rx="29" fill="#B83300"/>
+  <rect x="168" y="762" width="688" height="22" rx="11" fill="#FFB347" fill-opacity="0.45"/>
+  <!-- entrada com botão play (ao vivo) -->
+  <path d="M422 770 L422 704 A90 90 0 0 1 602 704 L602 770 Z" fill="#0B0B0D"/>
+  <path d="M492 676 L492 752 L556 714 Z" fill="#FF9A1F"/>
+  <!-- selo AO VIVO -->
+  <circle cx="784" cy="300" r="46" fill="url(#aoVivo)"/>
+  <circle cx="784" cy="300" r="46" fill="none" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="6"/>
+  <circle cx="784" cy="300" r="18" fill="#FFFFFF"/>
+  <!-- abelha voando -->
+  <path d="M250 300 C210 250 230 200 190 170" fill="none" stroke="#FFD15C" stroke-opacity="0.55" stroke-width="8" stroke-dasharray="4 22" stroke-linecap="round"/>
+  <g transform="translate(206 410) rotate(18) scale(-1 1)">
+    <ellipse cx="-14" cy="-40" rx="34" ry="22" fill="#FFFFFF" fill-opacity="0.85" transform="rotate(-25 -14 -40)"/>
+    <ellipse cx="22" cy="-42" rx="30" ry="19" fill="#FFFFFF" fill-opacity="0.7" transform="rotate(20 22 -42)"/>
+    <ellipse cx="0" cy="0" rx="56" ry="38" fill="#FFC233"/>
+    <path d="M-18 -36 Q-26 0 -18 36" stroke="#111" stroke-width="13" fill="none"/>
+    <path d="M10 -37 Q2 0 10 37" stroke="#111" stroke-width="13" fill="none"/>
+    <circle cx="44" cy="-6" r="7" fill="#111"/>
+    <path d="M-56 0 L-74 0" stroke="#111" stroke-width="9" stroke-linecap="round"/>
+  </g>
+</svg>

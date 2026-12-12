@@ -1,0 +1,10 @@
+{
+  "name": "abelhalive-convidados",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Servidor de convidados (sinalização WebRTC) do AbelhaLive",
+  "main": "servidor.js",
+  "scripts": { "start": "node servidor.js" },
+  "dependencies": { "ws": "^8.18.0" },
+  "engines": { "node": ">=18" }
+}

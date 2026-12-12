@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<!--
+  AbelhaLive — página do convidado
+  O convidado abre https://SEU-DOMINIO/c/CODIGO no celular ou no computador,
+  confere câmera e microfone, digita o nome e entra na live.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0B0A09">
+<meta name="robots" content="noindex">
+<title>Participar da live · AbelhaLive</title>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/convidado.css">
+</head>
+<body>
+<div class="favos"></div>
+
+<!-- ===================== 1) SALA DE ESPERA (antes de entrar) ===================== -->
+<main id="entrada" class="cartao">
+  <img src="/logo.svg" class="logo" alt="">
+  <h1>Você foi convidado para uma <span>live</span></h1>
+  <p class="sub">Confira sua câmera e seu microfone e toque em <b>Entrar</b>. Não precisa instalar nada.</p>
+  <div class="espelho">
+    <video id="local" autoplay playsinline muted></video>
+    <div class="sem-camera oculto" id="sem-camera">Câmera desligada</div>
+    <div class="vu"><i id="vu"></i></div>
+  </div>
+  <label>Seu nome<input id="nome" maxlength="40" placeholder="Como você quer aparecer" autocomplete="name"></label>
+  <div class="duas">
+    <label>Câmera<select id="cam"></select></label>
+    <label>Microfone<select id="mic"></select></label>
+  </div>
+  <button id="entrar" class="botao">Entrar na live</button>
+  <ul class="dicas">
+    <li>🎧 Use fone de ouvido para não dar eco</li>
+    <li>📶 Prefira Wi-Fi e fique perto do roteador</li>
+    <li>💡 Luz de frente para você, nunca atrás</li>
+  </ul>
+  <p id="erro" class="erro"></p>
+</main>
+
+<!-- ===================== 2) NA LIVE ===================== -->
+<main id="sala" class="sala oculto">
+  <div class="topo">
+    <img src="/logo.svg" alt=""><b>AbelhaLive</b>
+    <span id="rede" class="rede" title="Qualidade da sua conexão"><i></i><i></i><i></i><i></i></span>
+    <span id="selo" class="selo espera">Na espera</span>
+  </div>
+  <div id="faixa-msg" class="faixa-msg oculto"></div>
+  <div class="telas">
+    <div class="tela grande">
+      <video id="retorno" autoplay playsinline></video>
+      <span class="rot">Programa</span>
+      <button id="ouvir" class="ouvir oculto">🔊 Toque para ouvir o programa</button>
+    </div>
+    <div class="tela eu"><video id="local2" autoplay playsinline muted></video><span class="rot">Você</span></div>
+  </div>
+  <div id="aviso" class="aviso"></div>
+  <div class="volume"><span>🔈</span><input id="vol" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume do programa"><span>🔊</span></div>
+  <div class="controles">
+    <button id="bMic" class="ctl" title="Ligar/desligar microfone">🎤<span>Microfone</span></button>
+    <button id="bCam" class="ctl" title="Ligar/desligar câmera">📷<span>Câmera</span></button>
+    <button id="bVirar" class="ctl" title="Trocar câmera (frente/trás)">🔄<span>Virar</span></button>
+    <button id="bTela" class="ctl oculto" title="Mostrar a sua tela">🖥️<span>Tela</span></button>
+    <button id="bSair" class="ctl sair" title="Sair da live">✕<span>Sair</span></button>
+  </div>
+</main>
+<footer>AbelhaLive · ABELHA SOLUÇÕES</footer>
+<script src="/convidado.js"></script>
+</body>
+</html>
