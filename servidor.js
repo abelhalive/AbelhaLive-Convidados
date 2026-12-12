@@ -64,8 +64,8 @@ function iceServers(nome = 'abelha') {
 // ---------------------------------------------------------------------------
 //  HTTP: página do convidado e arquivos estáticos
 // ---------------------------------------------------------------------------
-const ARQUIVOS = new Set(['convidado.js', 'convidado.css', 'logo.svg']);
-const TIPOS = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', png: 'image/png' };
+const ARQUIVOS = new Set(['convidado.js', 'convidado.css', 'logo.svg', 'atualizacao.json']);
+const TIPOS = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', json: 'application/json; charset=utf-8' };
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -76,7 +76,7 @@ const server = http.createServer((req, res) => {
 
   if (url.pathname === '/saude') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    return res.end(JSON.stringify({ ok: true, salas: salas.size, turn: !!process.env.TURN_SEGREDO, versao: '1.1.0' }));
+    return res.end(JSON.stringify({ ok: true, salas: salas.size, turn: !!process.env.TURN_SEGREDO, versao: '1.2.0' }));
   }
   let arq = null;
   if (/^\/c\/[A-Z0-9]{4,12}\/?$/i.test(url.pathname)) arq = 'convidado.html';
