@@ -28,6 +28,8 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
+const suporte = require('./suporte');
+const enquetes = require('./enquete');
 
 const PORTA = Number(process.env.PORTA || 8090);
 const PUB = path.join(__dirname, 'public');
@@ -74,9 +76,12 @@ const server = http.createServer((req, res) => {
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), display-capture=(self)');
 
+  // suporte em tempo real (ponte com o CRM da Abelha) e votação das enquetes
+  if (url.pathname.startsWith('/suporte/')) { suporte.rota(req, res, url); return; }
+  if (url.pathname.startsWith('/enquete') || url.pathname.startsWith('/v/')) { enquetes.rota(req, res, url); return; }
   if (url.pathname === '/saude') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    return res.end(JSON.stringify({ ok: true, salas: salas.size, turn: !!process.env.TURN_SEGREDO, versao: '1.2.0' }));
+    return res.end(JSON.stringify({ ok: true, salas: salas.size, turn: !!process.env.TURN_SEGREDO, versao: '1.8.0', suporte: !!process.env.ABELHA_TOKEN }));
   }
   let arq = null;
   if (/^\/c\/[A-Z0-9]{4,12}\/?$/i.test(url.pathname)) arq = 'convidado.html';
@@ -185,6 +190,6 @@ setInterval(() => {
   for (const ws of wss.clients) { if (!ws.vivo) { ws.terminate(); continue; } ws.vivo = false; ws.ping(); }
 }, 30000);
 
-server.listen(PORTA, () => log(`AbelhaLive convidados na porta ${PORTA} · TURN ${process.env.TURN_SEGREDO ? 'ativo (' + process.env.TURN_HOST + ')' : 'desligado'}`));
+server.listen(PORTA, () => { log(`AbelhaLive convidados na porta ${PORTA} · TURN ${process.env.TURN_SEGREDO ? 'ativo (' + process.env.TURN_HOST + ')' : 'desligado'}`); suporte.testar(); });
 // desliga com calma quando o Docker pede (atualização do container)
 process.on('SIGTERM', () => { log('encerrando'); wss.clients.forEach((c) => c.close(1001)); server.close(() => process.exit(0)); });

@@ -7,7 +7,7 @@
 #
 #  - HTTPS: o Traefik que já existe no VPS (Let's Encrypt), nenhuma porta 80/443 aqui
 #  - TURN: rede do host, porta 3478 (UDP/TCP) e 49160–49260/UDP
-#  - Variáveis no Docker Manager: TURN_HOST, TURN_SEGREDO
+#  - Variáveis no Docker Manager: TURN_HOST, TURN_SEGREDO, ABELHA_TOKEN (suporte em tempo real — fica só aqui)
 # =============================================================================
 services:
   convidados:
@@ -22,6 +22,7 @@ services:
       TURN_HOST: ${TURN_HOST}
       TURN_PORTA: 3478
       TURN_SEGREDO: ${TURN_SEGREDO}
+      ABELHA_TOKEN: ${ABELHA_TOKEN}
     labels:
       - traefik.enable=true
       - traefik.http.routers.abelhalive.rule=Host(`abelhalive.srv1827357.hstgr.cloud`)
