@@ -66,8 +66,8 @@ function iceServers(nome = 'abelha') {
 // ---------------------------------------------------------------------------
 //  HTTP: página do convidado e arquivos estáticos
 // ---------------------------------------------------------------------------
-const ARQUIVOS = new Set(['convidado.js', 'convidado.css', 'logo.svg', 'atualizacao.json']);
-const TIPOS = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', json: 'application/json; charset=utf-8' };
+const ARQUIVOS = new Set(['convidado.js', 'convidado.css', 'logo.svg', 'atualizacao.json', 'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-latin-700-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2']);
+const TIPOS = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', json: 'application/json; charset=utf-8', woff2: 'font/woff2' };
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -81,7 +81,7 @@ const server = http.createServer((req, res) => {
   if (url.pathname.startsWith('/enquete') || url.pathname.startsWith('/v/')) { enquetes.rota(req, res, url); return; }
   if (url.pathname === '/saude') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    return res.end(JSON.stringify({ ok: true, salas: salas.size, turn: !!process.env.TURN_SEGREDO, versao: '1.8.0', suporte: !!process.env.ABELHA_TOKEN }));
+    return res.end(JSON.stringify({ ok: true, salas: salas.size, turn: !!process.env.TURN_SEGREDO, versao: '1.9.0', suporte: !!process.env.ABELHA_TOKEN }));
   }
   let arq = null;
   if (/^\/c\/[A-Z0-9]{4,12}\/?$/i.test(url.pathname)) arq = 'convidado.html';
@@ -96,7 +96,7 @@ const server = http.createServer((req, res) => {
 //  WebSocket: sinalização
 //  Mensagens (campo "t"):
 //    produtor → criar, sinal, aviso, mensagem, qualidade, expulsar
-//    convidado → entrar, sinal, stats
+//    convidado → entrar, sinal, stats, mao (levantar a mão), chat (falar com a produção)
 //    servidor → sala, ok, entrou, saiu, sinal, aviso, mensagem, qualidade, reiniciar, fim, erro
 // ---------------------------------------------------------------------------
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 256 * 1024 });
@@ -162,6 +162,12 @@ wss.on('connection', (ws, req) => {
       else enviar(s.host, { t: 'sinal', de: ws.id, dados: m.dados });
     } else if (m.t === 'stats' && ws.papel === 'convidado') {
       enviar(s.host, { t: 'stats', de: ws.id, dados: m.dados });
+    } else if (m.t === 'mao' && ws.papel === 'convidado') {
+      // AbelhaCall: o convidado levanta a mão / fala com a produção
+      enviar(s.host, { t: 'mao', de: ws.id, levantada: !!m.levantada });
+    } else if (m.t === 'chat' && ws.papel === 'convidado') {
+      const texto = String(m.texto || '').replace(/[<>]/g, '').trim().slice(0, 300);
+      if (texto) enviar(s.host, { t: 'chat', de: ws.id, texto });
     } else if (ws.papel === 'host' && ['aviso', 'mensagem', 'qualidade'].includes(m.t)) {
       const alvo = s.convidados.get(m.para);
       if (m.t === 'aviso') enviar(alvo, { t: 'aviso', aviso: m.aviso });

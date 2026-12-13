@@ -1,8 +1,9 @@
 /* ============================================================================
- *  AbelhaLive — página do convidado
+ *  AbelhaCall — página do convidado do AbelhaLive
  *
  *  Fluxo:
- *   1. Abre câmera e microfone e mostra a prévia (com medidor de som).
+ *   0. Convite (explica o que vai acontecer). "Entrar no AbelhaCall" leva ao camarim.
+ *   1. Camarim: abre câmera e microfone e mostra a prévia (com medidor de som).
  *   2. "Entrar": conecta no servidor (WebSocket) e pede para entrar na sala.
  *      Se a sala ainda não abriu, tenta de novo sozinho a cada 5 s.
  *   3. Cria a conexão WebRTC com o AbelhaLive (o convidado faz a "oferta").
@@ -23,6 +24,9 @@ let frente = true, saindo = false, avisoAtual = 'espera';
 let telaStream = null;     // compartilhamento de tela (só computador)
 let nivelQualidade = 'alta';
 let timerQueda = null, timerStats = null;
+
+/** Pílula de estado no topo: "Pronto para entrar", "No camarim", "No estúdio", "AO VIVO"... */
+function estado(texto, tipo = '') { const e = $('estado'); e.className = 'pilula ' + tipo; e.querySelector('span').textContent = texto; }
 
 // perfis de qualidade que o produtor pode escolher
 const QUALIDADE = {
@@ -97,15 +101,20 @@ function medirSom() {
   } catch { /* navegador sem medidor: segue sem ele */ }
 }
 
-(async () => {
+if ($('nome').value) $('ola').textContent = $('nome').value.split(' ')[0];
+$('bConvite').onclick = async () => {
+  $('convite').classList.add('oculto'); $('entrada').classList.remove('oculto');
+  estado('No camarim', 'atencao');
+  window.scrollTo(0, 0);
   if (!navigator.mediaDevices) { $('erro').textContent = 'Abra este link no Chrome, Safari ou Edge (o endereço precisa ser https).'; return; }
-  try { await abrirMidia(); await listarDispositivos(); }
+  try { await abrirMidia(); await listarDispositivos(); estado('Câmera pronta', 'ok'); }
   catch (e) {
+    estado('Permita câmera e microfone', 'atencao');
     $('erro').textContent = e.name === 'NotAllowedError'
       ? 'Permita o acesso à câmera e ao microfone (no cadeado ao lado do endereço) e recarregue a página.'
       : 'Não foi possível abrir a câmera/microfone. Feche outros apps que estejam usando a câmera. (' + e.name + ')';
   }
-})();
+};
 $('cam').onchange = () => abrirMidia().catch(() => {});
 $('mic').onchange = () => abrirMidia().catch(() => {});
 if (navigator.mediaDevices) navigator.mediaDevices.addEventListener('devicechange', () => listarDispositivos().catch(() => {}));
@@ -118,7 +127,8 @@ $('entrar').onclick = () => {
   if (!nome) { $('erro').textContent = 'Digite seu nome.'; $('nome').focus(); return; }
   if (!local) { $('erro').textContent = 'Sem câmera/microfone. Permita o acesso e recarregue a página.'; return; }
   localStorage.setItem('abelhalive-nome', nome);
-  $('entrar').disabled = true; $('entrar').textContent = 'Conectando...'; $('erro').textContent = '';
+  $('entrar').disabled = true; $('entrar').textContent = 'Chamando o estúdio…'; $('erro').textContent = '';
+  estado('Conectando…', 'atencao');
   if (ctxAudio) ctxAudio.resume();
   conectar();
 };
@@ -136,12 +146,15 @@ function conectar() {
 async function receber(m) {
   if (m.t === 'erro') {
     $('erro').textContent = m.msg;
-    if (m.codigo === 'sala-fechada') { ws.onclose = null; ws.close(); setTimeout(conectar, 5000); return; } // tenta de novo sozinho
-    $('entrar').disabled = false; $('entrar').textContent = 'Entrar na live'; ws.close(); return;
+    if (m.codigo === 'sala-fechada') { estado('Aguardando o estúdio abrir', 'atencao'); ws.onclose = null; ws.close(); setTimeout(conectar, 5000); return; } // tenta de novo sozinho
+    estado('Não deu para entrar', 'atencao');
+    $('entrar').disabled = false; $('entrar').textContent = 'Entrar no estúdio'; ws.close(); return;
   }
   if (m.t === 'ok') {
     meuId = m.id; ice = m.ice; $('erro').textContent = '';
     $('entrada').classList.add('oculto'); $('sala').classList.remove('oculto');
+    estado('No estúdio', 'ok');
+    document.title = 'AbelhaCall · No estúdio';
     manterTelaLigada();
     aviso('Conectando com o estúdio...');
     ofertar();
@@ -255,11 +268,14 @@ function mostrarAviso(a) {
   avisoAtual = mapa[a] ? a : 'espera';
   const s = $('selo'); s.className = 'selo ' + classe; s.textContent = texto;
   aviso(frase);
+  document.body.classList.toggle('no-ar', a === 'aovivo');
+  if (a === 'aovivo') estado('AO VIVO', 'vivo'); else if (a === 'preparar') estado('Prepare-se', 'atencao'); else estado('No estúdio', 'ok');
   if (a === 'preparar' && navigator.vibrate) navigator.vibrate([200, 100, 200]);
 }
 function mostrarMensagem(texto) {
   const f = $('faixa-msg');
-  f.textContent = '💬 ' + texto; f.classList.remove('oculto');
+  f.textContent = '💬 Produção: ' + texto; f.classList.remove('oculto');
+  addChat('Produção', texto, false);
   if (navigator.vibrate) navigator.vibrate(150);
   clearTimeout(f._t); f._t = setTimeout(() => f.classList.add('oculto'), 12000);
 }
@@ -288,7 +304,24 @@ $('bTela').onclick = async () => {
     $('local2').srcObject = telaStream; $('local2').style.transform = 'none'; $('bTela').classList.add('desligado');
   } catch { telaStream = null; }
 };
-$('bSair').onclick = () => { if (!confirm('Sair da live?')) return; saindo = true; if (ws) ws.close(); encerrar('Você saiu da live.'); };
+$('bSair').onclick = () => { if (!confirm('Sair do estúdio?')) return; saindo = true; if (ws) ws.close(); encerrar('Você saiu do estúdio.'); };
+let mao = false;
+$('bMao').onclick = () => {
+  mao = !mao; $('bMao').classList.toggle('ligado', mao);
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'mao', levantada: mao }));
+  aviso(mao ? 'Mão levantada: a produção foi avisada.' : 'Mão abaixada.');
+};
+$('bChat').onclick = () => { $('chat').classList.toggle('oculto'); $('bChat').classList.toggle('ligado', !$('chat').classList.contains('oculto')); if (!$('chat').classList.contains('oculto')) $('chat-txt').focus(); };
+function addChat(quem, texto, eu) {
+  const p = document.createElement('p'); if (eu) p.className = 'eu';
+  const b = document.createElement('b'); b.textContent = quem + ':'; p.append(b, document.createTextNode(' ' + texto));
+  $('chat-lista').append(p); $('chat-lista').scrollTop = 1e9;
+}
+$('chat-form').onsubmit = (e) => {
+  e.preventDefault();
+  const t = $('chat-txt').value.trim(); if (!t || !ws || ws.readyState !== 1) return;
+  ws.send(JSON.stringify({ t: 'chat', texto: t })); addChat('Você', t, true); $('chat-txt').value = '';
+};
 
 // mantém a tela do celular acesa durante a live
 async function manterTelaLigada() {
@@ -309,6 +342,6 @@ function encerrar(motivo) {
   if (local) local.getTracks().forEach((t) => t.stop());
   if (telaStream) telaStream.getTracks().forEach((t) => t.stop());
   local = null;
-  document.body.innerHTML = '<div class="favos"></div><main class="cartao" style="text-align:center"><img src="/logo.svg" class="logo"><h1>Obrigado por participar! 🐝</h1><p class="sub"></p></main>';
+  document.body.innerHTML = '<header class="barra"><div class="marca"><img src="/logo.svg" alt=""><strong><b>Abelha</b><span>Call</span></strong></div></header><main class="fim"><section class="cartao"><img src="/logo.svg" alt=""><h1>Obrigado por participar!</h1><p class="sub" style="color:#9AA1AB;font-size:16px;line-height:1.5"></p></section></main><footer class="pe">AbelhaCall · AbelhaLive · ABELHA SOLUÇÕES</footer>';
   document.querySelector('.sub').textContent = motivo || 'Sua participação terminou.';
 }
