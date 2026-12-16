@@ -173,6 +173,8 @@ async function receber(m) {
   if (m.t === 'ok') {
     meuId = m.id; ice = m.ice; $('erro').textContent = '';
     $('entrada').classList.add('oculto'); $('sala').classList.remove('oculto');
+    document.body.classList.add('em-sala');
+    if (PAPEL === 'reporter') $('palco').classList.add('trocado'); // repórter vê o próprio enquadramento grande
     estado('No estúdio', 'ok');
     document.title = 'AbelhaCall · No estúdio';
     manterTelaLigada();
@@ -288,7 +290,7 @@ function contagem(seg) {
   timerContagem = setInterval(() => { n--; if (n <= 0) { clearInterval(timerContagem); c.classList.add('oculto'); return; } c.textContent = n; }, 1000);
 }
 function mostrarPessoas(lista, eu) {
-  const ul = $('pessoas'); ul.innerHTML = '';
+  const ul = $('pessoas'); ul.innerHTML = ''; $('nPessoas').textContent = Math.max(1, lista.length);
   if (!lista.length) { ul.innerHTML = '<li class="vazio">Só você por enquanto</li>'; return; }
   for (const p of lista) {
     const li = document.createElement('li');
@@ -323,7 +325,7 @@ function mostrarMensagem(texto, todos) {
   const f = $('faixa-msg');
   f.textContent = (todos ? '📣 Produção (para todos): ' : '💬 Produção: ') + texto; f.classList.remove('oculto');
   addChat('Produção', texto, false, todos);
-  if (!chatVisivel()) { naoLidas++; $('naoLidas').textContent = naoLidas; $('naoLidas').classList.remove('oculto'); }
+  if (!chatVisivel()) { naoLidas++; for (const id of ['naoLidas', 'naoLidas2']) { $(id).textContent = naoLidas; $(id).classList.remove('oculto'); } }
   if (navigator.vibrate) navigator.vibrate(150);
   clearTimeout(f._t); f._t = setTimeout(() => f.classList.add('oculto'), 12000);
 }
@@ -361,12 +363,19 @@ $('bMao').onclick = () => {
 };
 let naoLidas = 0;
 const chatVisivel = () => getComputedStyle($('chat')).display !== 'none';
-$('bChat').onclick = () => {
-  const ab = $('chat').classList.toggle('aberto');
-  $('bChat').classList.toggle('ligado', ab);
-  naoLidas = 0; $('naoLidas').classList.add('oculto');
-  if (chatVisivel()) { $('chat').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('chat-txt').focus(); }
-};
+function abaLateral(qual) {
+  document.querySelectorAll('.abas-lat button').forEach((b) => b.classList.toggle('on', b.dataset.painel === qual));
+  document.querySelectorAll('.painel-lat').forEach((p) => p.classList.toggle('on', p.dataset.p === qual));
+  if (qual === 'chat') { naoLidas = 0; $('naoLidas').classList.add('oculto'); $('naoLidas2').classList.add('oculto'); $('chat-lista').scrollTop = 1e9; }
+}
+document.querySelectorAll('.abas-lat button').forEach((b) => { b.onclick = () => abaLateral(b.dataset.painel); });
+$('bChat').onclick = () => { abaLateral('chat'); if (chatVisivel()) setTimeout(() => $('chat-txt').focus(), 50); };
+const trocar = () => $('palco').classList.toggle('trocado');
+$('bTrocar').onclick = trocar;
+document.querySelectorAll('.palco .tela').forEach((t) => t.addEventListener('click', (e) => {
+  if (e.target.closest('#ouvir')) return;
+  const pequena = getComputedStyle(t).position === 'absolute'; if (pequena) trocar();
+}));
 function addChat(quem, texto, eu, todos) {
   const lista = $('chat-lista'); const sis = lista.querySelector('.sis'); if (sis) sis.remove();
   const p = document.createElement('p'); if (eu) p.className = 'eu'; if (todos) p.classList.add('todos');

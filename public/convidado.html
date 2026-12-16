@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex">
 <title>AbelhaCall · Convite para o estúdio</title>
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/convidado.css">
+<link rel="stylesheet" href="/convidado.css?v=1.10.3">
 </head>
 <body>
 
@@ -73,30 +73,35 @@
   <div id="falando" class="falando oculto"><span class="onda"><i></i><i></i><i></i></span>A produção está falando com você</div>
   <div id="faixa-msg" class="faixa-msg oculto"></div>
   <div class="area">
-    <div class="palco">
+    <div class="palco" id="palco">
       <div class="tela programa">
         <video id="retorno" autoplay playsinline></video>
         <span class="rot">PROGRAMA</span>
         <button id="ouvir" class="ouvir oculto">🔊 Toque para ouvir o programa</button>
       </div>
-      <div class="tela eu"><video id="local2" autoplay playsinline muted></video><span class="rot">VOCÊ</span><div id="contagem" class="contagem oculto"></div></div>
+      <div class="tela eu" title="Toque para trocar de lugar com o programa"><video id="local2" autoplay playsinline muted></video><span class="rot">VOCÊ</span><div id="contagem" class="contagem oculto"></div></div>
+      <button id="bTrocar" class="trocar" title="Trocar: ver você grande ou o programa grande">⇄</button>
     </div>
     <aside class="lateral">
-      <section class="bloco-pessoas">
+      <nav class="abas-lat">
+        <button class="on" data-painel="pessoas">Na sala <b id="nPessoas">1</b></button>
+        <button data-painel="chat">Produção <b id="naoLidas2" class="badge-in oculto">0</b></button>
+      </nav>
+      <section class="bloco-pessoas painel-lat on" data-p="pessoas">
         <h3>Na sala</h3>
         <ul id="pessoas" class="pessoas"><li class="vazio">Só você por enquanto</li></ul>
       </section>
-      <section class="chat" id="chat">
+      <section class="chat painel-lat" id="chat" data-p="chat">
         <h3>Produção <small id="chat-st">fale com o estúdio por aqui</small></h3>
         <div class="chat-lista" id="chat-lista"><p class="sis">As mensagens da produção aparecem aqui.</p></div>
         <div class="rapidas" id="rapidas">
-          <button type="button">✅ Tudo certo</button><button type="button">🔇 Não estou ouvindo</button><button type="button">📶 Minha internet está ruim</button><button type="button">⏳ Preciso de 1 minuto</button>
+          <button type="button">✅ Tudo certo</button><button type="button">🔇 Não estou ouvindo</button><button type="button">📶 Internet ruim</button><button type="button">⏳ 1 minuto</button>
         </div>
-        <form id="chat-form"><input id="chat-txt" maxlength="300" placeholder="Escreva para a produção…" autocomplete="off"><button class="botao pequeno">Enviar</button></form>
+        <form id="chat-form"><input id="chat-txt" maxlength="300" placeholder="Escreva para a produção…" autocomplete="off" enterkeyhint="send"><button class="botao pequeno">Enviar</button></form>
       </section>
     </aside>
   </div>
-  <div class="volume"><span>Volume do programa</span><input id="vol" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume do programa"></div>
+  <div class="volume"><span>🔊</span><input id="vol" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume do programa"></div>
   <nav class="dock">
     <button id="bMic" class="ctl" title="Ligar/desligar microfone"><i>🎤</i><span>Microfone</span></button>
     <button id="bCam" class="ctl" title="Ligar/desligar câmera"><i>📷</i><span>Câmera</span></button>
@@ -109,6 +114,6 @@
 </main>
 
 <footer class="pe">AbelhaCall · AbelhaLive · ABELHA SOLUÇÕES</footer>
-<script src="/convidado.js"></script>
+<script src="/convidado.js?v=1.10.3"></script>
 </body>
 </html>

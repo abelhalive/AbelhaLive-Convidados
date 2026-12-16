@@ -81,7 +81,7 @@ const server = http.createServer((req, res) => {
   if (url.pathname.startsWith('/enquete') || url.pathname.startsWith('/v/')) { enquetes.rota(req, res, url); return; }
   if (url.pathname === '/saude') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    return res.end(JSON.stringify({ ok: true, salas: salas.size, turn: !!process.env.TURN_SEGREDO, versao: '1.10.0', suporte: !!process.env.ABELHA_TOKEN }));
+    return res.end(JSON.stringify({ ok: true, salas: salas.size, turn: !!process.env.TURN_SEGREDO, versao: '1.10.3', suporte: !!process.env.ABELHA_TOKEN }));
   }
   let arq = null;
   // PWA do repórter: manifesto com o código da sala (link fixo da emissora)
