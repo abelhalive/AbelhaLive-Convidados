@@ -175,6 +175,8 @@ async function receber(m) {
     $('entrada').classList.add('oculto'); $('sala').classList.remove('oculto');
     document.body.classList.add('em-sala');
     if (PAPEL === 'reporter') $('palco').classList.add('trocado'); // repórter vê o próprio enquadramento grande
+    if (PAPEL === 'reporter' || matchMedia('(display-mode: standalone)').matches) oferecerAvisos();
+    atualizarSom();
     estado('No estúdio', 'ok');
     document.title = 'AbelhaCall · No estúdio';
     manterTelaLigada();
@@ -192,7 +194,7 @@ async function receber(m) {
   if (m.t === 'aviso') mostrarAviso(m.aviso, m.segundos);
   if (m.t === 'mensagem') mostrarMensagem(m.texto, m.todos);
   if (m.t === 'participantes') mostrarPessoas(m.lista || [], m.eu);
-  if (m.t === 'falando') { $('falando').classList.toggle('oculto', !m.ligado); if (m.ligado && navigator.vibrate) navigator.vibrate(80); }
+  if (m.t === 'falando') { produzindoFala = !!m.ligado; $('falando').classList.toggle('oculto', !m.ligado); atualizarSom(); if (m.ligado && navigator.vibrate) navigator.vibrate(80); }
   if (m.t === 'qualidade') { nivelQualidade = m.nivel in QUALIDADE ? m.nivel : 'alta'; aplicarQualidade(); }
   if (m.t === 'fim') { saindo = true; encerrar(m.motivo); }
 }
@@ -213,7 +215,8 @@ async function ofertar() {
     const v = $('retorno');
     v.srcObject = retorno;
     v.volume = Number($('vol').value);
-    v.play().catch(() => $('ouvir').classList.remove('oculto')); // celular bloqueou o som: pede um toque
+    v.muted = !querOuvir();
+    v.play().catch(() => {});
   };
   pc.onicecandidate = (e) => { if (e.candidate && ws.readyState === 1) ws.send(JSON.stringify({ t: 'sinal', dados: { candidato: e.candidate } })); };
   pc.onconnectionstatechange = () => {
@@ -290,7 +293,7 @@ function contagem(seg) {
   timerContagem = setInterval(() => { n--; if (n <= 0) { clearInterval(timerContagem); c.classList.add('oculto'); return; } c.textContent = n; }, 1000);
 }
 function mostrarPessoas(lista, eu) {
-  const ul = $('pessoas'); ul.innerHTML = ''; $('nPessoas').textContent = Math.max(1, lista.length);
+  const ul = $('pessoas'); ul.innerHTML = '';
   if (!lista.length) { ul.innerHTML = '<li class="vazio">Só você por enquanto</li>'; return; }
   for (const p of lista) {
     const li = document.createElement('li');
@@ -320,20 +323,35 @@ function mostrarAviso(a, segundos) {
   if (a === 'aovivo') estado('AO VIVO', 'vivo'); else if (a === 'preparar') estado('Prepare-se', 'atencao'); else estado('No estúdio', 'ok');
   if (a === 'preparar' && navigator.vibrate) navigator.vibrate([200, 100, 200]);
   contagem(a === 'preparar' ? segundos : 0);
+  atualizarSom();
 }
 function mostrarMensagem(texto, todos) {
+  // a mensagem aparece grande, por cima do vídeo
   const f = $('faixa-msg');
-  f.textContent = (todos ? '📣 Produção (para todos): ' : '💬 Produção: ') + texto; f.classList.remove('oculto');
-  addChat('Produção', texto, false, todos);
-  if (!chatVisivel()) { naoLidas++; for (const id of ['naoLidas', 'naoLidas2']) { $(id).textContent = naoLidas; $(id).classList.remove('oculto'); } }
-  if (navigator.vibrate) navigator.vibrate(150);
+  f.querySelector('small').textContent = todos ? 'Produção · para todos' : 'Mensagem da produção';
+  $('msg-txt').textContent = texto;
+  f.classList.remove('oculto'); f.style.animation = 'none'; void f.offsetWidth; f.style.animation = '';
+  if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
   clearTimeout(f._t); f._t = setTimeout(() => f.classList.add('oculto'), 12000);
+}
+
+// ---------------------------------------------------------------------------
+//  Som do programa: começa MUDO. Liga quando a pessoa toca em "Ouvir o programa",
+//  quando entra no ar (ou "prepare-se") e enquanto a produção está falando com ela.
+// ---------------------------------------------------------------------------
+let ouvindo = false, produzindoFala = false;
+const querOuvir = () => ouvindo || produzindoFala || avisoAtual === 'aovivo' || avisoAtual === 'preparar';
+function atualizarSom() {
+  const v = $('retorno'); const q = querOuvir();
+  v.muted = !q; if (q) v.play().catch(() => {});
+  const b = $('ouvir'); b.classList.toggle('ligado', q);
+  b.querySelector('span').textContent = q ? (ouvindo ? 'Ouvindo o programa' : avisoAtual === 'aovivo' ? 'Retorno ligado (no ar)' : 'Retorno ligado') : 'Ouvir o programa';
 }
 
 // ---------------------------------------------------------------------------
 //  Botões
 // ---------------------------------------------------------------------------
-$('ouvir').onclick = () => { $('retorno').play(); $('ouvir').classList.add('oculto'); };
+$('ouvir').onclick = (e) => { e.stopPropagation(); ouvindo = !ouvindo; atualizarSom(); };
 $('vol').oninput = (e) => { $('retorno').volume = Number(e.target.value); };
 $('bMic').onclick = () => { const t = local.getAudioTracks()[0]; t.enabled = !t.enabled; $('bMic').classList.toggle('desligado', !t.enabled); };
 $('bCam').onclick = () => { const t = local.getVideoTracks()[0]; t.enabled = !t.enabled; $('bCam').classList.toggle('desligado', !t.enabled); };
@@ -361,35 +379,43 @@ $('bMao').onclick = () => {
   if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'mao', levantada: mao }));
   aviso(mao ? 'Mão levantada: a produção foi avisada.' : 'Mão abaixada.');
 };
-let naoLidas = 0;
-const chatVisivel = () => getComputedStyle($('chat')).display !== 'none';
-function abaLateral(qual) {
-  document.querySelectorAll('.abas-lat button').forEach((b) => b.classList.toggle('on', b.dataset.painel === qual));
-  document.querySelectorAll('.painel-lat').forEach((p) => p.classList.toggle('on', p.dataset.p === qual));
-  if (qual === 'chat') { naoLidas = 0; $('naoLidas').classList.add('oculto'); $('naoLidas2').classList.add('oculto'); $('chat-lista').scrollTop = 1e9; }
-}
-document.querySelectorAll('.abas-lat button').forEach((b) => { b.onclick = () => abaLateral(b.dataset.painel); });
-$('bChat').onclick = () => { abaLateral('chat'); if (chatVisivel()) setTimeout(() => $('chat-txt').focus(), 50); };
 const trocar = () => $('palco').classList.toggle('trocado');
 $('bTrocar').onclick = trocar;
 document.querySelectorAll('.palco .tela').forEach((t) => t.addEventListener('click', (e) => {
   if (e.target.closest('#ouvir')) return;
   const pequena = getComputedStyle(t).position === 'absolute'; if (pequena) trocar();
 }));
-function addChat(quem, texto, eu, todos) {
-  const lista = $('chat-lista'); const sis = lista.querySelector('.sis'); if (sis) sis.remove();
-  const p = document.createElement('p'); if (eu) p.className = 'eu'; if (todos) p.classList.add('todos');
-  const b = document.createElement('b'); b.textContent = quem + ':';
-  const h = document.createElement('small'); h.textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + (todos ? ' · para todos' : '');
-  p.append(b, document.createTextNode(' ' + texto), h);
-  lista.append(p); lista.scrollTop = 1e9;
+// sem zoom ao arrastar/pinçar (o layout não desconfigura)
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+let ultimoToque = 0;
+document.addEventListener('touchend', (e) => { const ag = Date.now(); if (ag - ultimoToque < 320 && !e.target.closest('input,select,textarea,button')) e.preventDefault(); ultimoToque = ag; }, { passive: false });
+
+// ---------------------------------------------------------------------------
+//  Avisos no celular (notificação), principalmente para o app do repórter instalado
+// ---------------------------------------------------------------------------
+const b64 = (s) => { const p = '='.repeat((4 - (s.length % 4)) % 4); const r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, (c) => c.charCodeAt(0)); };
+async function inscreverAvisos(pedir) {
+  try {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return false;
+    if (Notification.permission === 'denied') return false;
+    if (Notification.permission !== 'granted') { if (!pedir) return false; if ((await Notification.requestPermission()) !== 'granted') return false; }
+    const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    await navigator.serviceWorker.ready;
+    const chave = await (await fetch('/push/chave')).text();
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(chave) });
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'push', sub: sub.toJSON() }));
+    $('notif').classList.add('oculto');
+    return true;
+  } catch { return false; }
 }
-function enviarChat(t) {
-  if (!t || !ws || ws.readyState !== 1) return;
-  ws.send(JSON.stringify({ t: 'chat', texto: t })); addChat('Você', t, true);
+function oferecerAvisos() {
+  if (!('Notification' in window) || !('PushManager' in window)) return;
+  if (Notification.permission === 'granted') { inscreverAvisos(false); return; }
+  if (Notification.permission === 'default') $('notif').classList.remove('oculto');
 }
-$('chat-form').onsubmit = (e) => { e.preventDefault(); enviarChat($('chat-txt').value.trim()); $('chat-txt').value = ''; };
-$('rapidas').onclick = (e) => { const b = e.target.closest('button'); if (b) enviarChat(b.textContent.replace(/^\S+\s/, '')); };
+$('bNotif').onclick = async () => { const ok = await inscreverAvisos(true); if (!ok) { $('notif').querySelector('span').textContent = 'Avisos bloqueados. Libere nas configurações do celular para este app.'; $('bNotif').classList.add('oculto'); } };
 
 // mantém a tela do celular acesa durante a live
 async function manterTelaLigada() {

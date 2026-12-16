@@ -7,12 +7,12 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0C0D0F">
 <meta name="robots" content="noindex">
 <title>AbelhaCall · Convite para o estúdio</title>
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/convidado.css?v=1.10.3">
+<link rel="stylesheet" href="/convidado.css?v=1.10.5">
 </head>
 <body>
 
@@ -70,50 +70,40 @@
     <span class="espaco"></span>
     <span id="rede" class="rede" title="Qualidade da sua conexão"><i></i><i></i><i></i><i></i></span>
   </div>
-  <div id="falando" class="falando oculto"><span class="onda"><i></i><i></i><i></i></span>A produção está falando com você</div>
-  <div id="faixa-msg" class="faixa-msg oculto"></div>
   <div class="area">
     <div class="palco" id="palco">
       <div class="tela programa">
-        <video id="retorno" autoplay playsinline></video>
+        <video id="retorno" autoplay playsinline muted></video>
         <span class="rot">PROGRAMA</span>
-        <button id="ouvir" class="ouvir oculto">🔊 Toque para ouvir o programa</button>
       </div>
       <div class="tela eu" title="Toque para trocar de lugar com o programa"><video id="local2" autoplay playsinline muted></video><span class="rot">VOCÊ</span><div id="contagem" class="contagem oculto"></div></div>
-      <button id="bTrocar" class="trocar" title="Trocar: ver você grande ou o programa grande">⇄</button>
+      <div class="sobre">
+        <div id="falando" class="falando oculto"><span class="onda"><i></i><i></i><i></i></span><b>A produção está falando com você</b></div>
+        <div id="faixa-msg" class="faixa-msg oculto"><small>Mensagem da produção</small><b id="msg-txt"></b></div>
+      </div>
+      <button id="bTrocar" class="flut trocar" title="Trocar: você grande ou o programa grande"><svg viewBox="0 0 24 24"><path d="M7 4 3 8l4 4M3 8h13M17 20l4-4-4-4M21 16H8"/></svg></button>
+      <button id="ouvir" class="flut ouvir" title="Ouvir o som do programa"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg><span>Ouvir o programa</span></button>
     </div>
     <aside class="lateral">
-      <nav class="abas-lat">
-        <button class="on" data-painel="pessoas">Na sala <b id="nPessoas">1</b></button>
-        <button data-painel="chat">Produção <b id="naoLidas2" class="badge-in oculto">0</b></button>
-      </nav>
-      <section class="bloco-pessoas painel-lat on" data-p="pessoas">
+      <section class="bloco-pessoas">
         <h3>Na sala</h3>
         <ul id="pessoas" class="pessoas"><li class="vazio">Só você por enquanto</li></ul>
       </section>
-      <section class="chat painel-lat" id="chat" data-p="chat">
-        <h3>Produção <small id="chat-st">fale com o estúdio por aqui</small></h3>
-        <div class="chat-lista" id="chat-lista"><p class="sis">As mensagens da produção aparecem aqui.</p></div>
-        <div class="rapidas" id="rapidas">
-          <button type="button">✅ Tudo certo</button><button type="button">🔇 Não estou ouvindo</button><button type="button">📶 Internet ruim</button><button type="button">⏳ 1 minuto</button>
-        </div>
-        <form id="chat-form"><input id="chat-txt" maxlength="300" placeholder="Escreva para a produção…" autocomplete="off" enterkeyhint="send"><button class="botao pequeno">Enviar</button></form>
-      </section>
+      <div id="notif" class="notif oculto"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg><span>Receba os avisos da produção mesmo com a tela bloqueada</span><button id="bNotif" class="botao pequeno">Ativar avisos</button></div>
+      <div class="volume"><span>Volume do programa</span><input id="vol" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume do programa"></div>
     </aside>
   </div>
-  <div class="volume"><span>🔊</span><input id="vol" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume do programa"></div>
   <nav class="dock">
-    <button id="bMic" class="ctl" title="Ligar/desligar microfone"><i>🎤</i><span>Microfone</span></button>
-    <button id="bCam" class="ctl" title="Ligar/desligar câmera"><i>📷</i><span>Câmera</span></button>
-    <button id="bVirar" class="ctl" title="Trocar câmera (frente/trás)"><i>🔄</i><span>Virar</span></button>
-    <button id="bTela" class="ctl oculto" title="Mostrar a sua tela"><i>🖥️</i><span>Tela</span></button>
-    <button id="bMao" class="ctl" title="Levantar a mão (avisa a produção)"><i>✋</i><span>Mão</span></button>
-    <button id="bChat" class="ctl" title="Falar com a produção"><i>💬</i><span>Produção</span><b id="naoLidas" class="badge oculto">0</b></button>
-    <button id="bSair" class="ctl sair" title="Sair do estúdio"><i>✕</i><span>Sair</span></button>
+    <button id="bMic" class="ctl" title="Microfone"><i><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="corte" d="M4 4l16 16"/></svg></i><span>Microfone</span></button>
+    <button id="bCam" class="ctl" title="Câmera"><i><svg viewBox="0 0 24 24"><path d="M3 7h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm13 4 6-3v8l-6-3"/><path class="corte" d="M3 3l18 18"/></svg></i><span>Câmera</span></button>
+    <button id="bVirar" class="ctl" title="Trocar câmera (frente/trás)"><i><svg viewBox="0 0 24 24"><path d="M4 8h12l-3-3M20 16H8l3 3"/></svg></i><span>Virar</span></button>
+    <button id="bTela" class="ctl oculto" title="Mostrar a sua tela"><i><svg viewBox="0 0 24 24"><path d="M3 4h18v12H3zM8 20h8M12 16v4"/></svg></i><span>Tela</span></button>
+    <button id="bMao" class="ctl" title="Levantar a mão (avisa a produção)"><i><svg viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11m0-6.5a1.5 1.5 0 0 1 3 0V11m0-5a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5.1-2.8L3 15.5a1.6 1.6 0 0 1 2.6-1.8L8 16"/></svg></i><span>Mão</span></button>
+    <button id="bSair" class="ctl sair" title="Sair do estúdio"><i><svg viewBox="0 0 24 24"><path d="M3 15c3.5-3.5 14.5-3.5 18 0l-2 3-3.5-1.4V14a10 10 0 0 0-7 0v2.6L5 18z"/></svg></i><span>Sair</span></button>
   </nav>
 </main>
 
 <footer class="pe">AbelhaCall · AbelhaLive · ABELHA SOLUÇÕES</footer>
-<script src="/convidado.js?v=1.10.3"></script>
+<script src="/convidado.js?v=1.10.5"></script>
 </body>
 </html>

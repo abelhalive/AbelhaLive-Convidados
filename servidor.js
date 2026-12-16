@@ -30,6 +30,7 @@ const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const suporte = require('./suporte');
 const enquetes = require('./enquete');
+const push = require('./push');
 
 const PORTA = Number(process.env.PORTA || 8090);
 const PUB = path.join(__dirname, 'public');
@@ -79,9 +80,10 @@ const server = http.createServer((req, res) => {
   // suporte em tempo real (ponte com o CRM da Abelha) e votação das enquetes
   if (url.pathname.startsWith('/suporte/')) { suporte.rota(req, res, url); return; }
   if (url.pathname.startsWith('/enquete') || url.pathname.startsWith('/v/')) { enquetes.rota(req, res, url); return; }
+  if (url.pathname === '/push/chave') { res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-cache' }); return res.end(push.chavePublica()); }
   if (url.pathname === '/saude') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    return res.end(JSON.stringify({ ok: true, salas: salas.size, turn: !!process.env.TURN_SEGREDO, versao: '1.10.3', suporte: !!process.env.ABELHA_TOKEN }));
+    return res.end(JSON.stringify({ ok: true, salas: salas.size, turn: !!process.env.TURN_SEGREDO, versao: '1.10.5', suporte: !!process.env.ABELHA_TOKEN, push: push.ativo() }));
   }
   let arq = null;
   // PWA do repórter: manifesto com o código da sala (link fixo da emissora)
@@ -187,6 +189,8 @@ wss.on('connection', (ws, req) => {
     } else if (m.t === 'mao' && ws.papel === 'convidado') {
       // AbelhaCall: o convidado levanta a mão / fala com a produção
       enviar(s.host, { t: 'mao', de: ws.id, levantada: !!m.levantada });
+    } else if (m.t === 'push' && ws.papel === 'convidado') {
+      if (push.valida(m.sub)) ws.pushSub = m.sub;
     } else if (m.t === 'chat' && ws.papel === 'convidado') {
       const texto = String(m.texto || '').replace(/[<>]/g, '').trim().slice(0, 300);
       if (texto) enviar(s.host, { t: 'chat', de: ws.id, texto });
@@ -199,6 +203,11 @@ wss.on('connection', (ws, req) => {
       for (const alvo of alvos) {
         if (m.t === 'aviso') enviar(alvo, { t: 'aviso', aviso: m.aviso, segundos: Number(m.segundos) || 0 });
         if (m.t === 'mensagem') enviar(alvo, { t: 'mensagem', texto: String(m.texto || '').slice(0, 300), todos: m.para === 'todos' });
+        // notificação no celular (aparece só se o app não estiver na frente)
+        if (alvo && alvo.pushSub && (m.t === 'mensagem' || (m.t === 'aviso' && ['preparar', 'aovivo'].includes(m.aviso)))) {
+          const corpo = m.t === 'mensagem' ? String(m.texto || '').slice(0, 300) : m.aviso === 'preparar' ? 'Prepare-se: você entra no ar em instantes!' : 'Você está AO VIVO!';
+          push.enviar(alvo.pushSub, { titulo: m.t === 'mensagem' ? 'Mensagem da produção' : 'AbelhaCall', corpo, tag: m.t, url: alvo.tipo === 'reporter' ? '/r/' + ws.sala : '/c/' + ws.sala }).then((r) => { if (r === 'expirou') alvo.pushSub = null; });
+        }
         if (m.t === 'falando') enviar(alvo, { t: 'falando', ligado: !!m.ligado });
         if (m.t === 'qualidade') enviar(alvo, { t: 'qualidade', nivel: m.nivel });
       }
