@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<!--
+  AbelhaCall — página do convidado do AbelhaLive
+  O convidado abre https://SEU-DOMINIO/c/CODIGO no celular ou no computador.
+  Fluxo: 1) convite  →  2) camarim (câmera, microfone e nome)  →  3) estúdio (ao vivo)
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0C0D0F">
+<meta name="robots" content="noindex">
+<title>AbelhaCall Repórter</title>
+<link rel="manifest" id="manifesto" href="">
+<link rel="apple-touch-icon" href="/icone-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>document.getElementById("manifesto").href=location.pathname.replace(/\/$/,"")+"/manifest.webmanifest";</script>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/convidado.css">
+</head>
+<body data-papel="reporter">
+
+<header class="barra">
+  <div class="marca"><img src="/logo.svg" alt=""><strong><b>Abelha</b><span>Call</span></strong><em class="tag-rep">REPÓRTER</em></div>
+  <span id="estado" class="pilula"><i></i><span>Pronto para entrar</span></span>
+</header>
+
+<!-- ===================== 1) ABERTURA DO REPÓRTER ===================== -->
+<main id="convite" class="pagina">
+  <section class="cartao">
+    <p class="sobre">Entrada ao vivo · repórter de rua</p>
+    <h1>Olá, <span id="ola">repórter</span>. Pronto para entrar no ar?</h1>
+    <ol class="passos">
+      <li><b>Câmera traseira em Full HD</b><span>O celular já abre com a câmera de trás. Deite o celular (horizontal) para a imagem ficar no formato da TV.</span></li>
+      <li><b>Fone com microfone</b><span>Você ouve o retorno do programa e a voz da produção sem eco.</span></li>
+      <li><b>O estúdio sabe que é você</b><span>Você aparece para o master como REPÓRTER, separado dos convidados.</span></li>
+    </ol>
+    <div class="nota" id="dica-instalar">Dica: instale este app no celular (menu do navegador › <b>Adicionar à tela inicial</b>). O link é fixo da emissora: é só abrir e entrar.</div>
+    <button id="bInstalar" class="botao oculto" style="margin-bottom:10px;background:#1F2329;color:#fff;box-shadow:none;border:1px solid #2F343B">📲 Instalar o app do repórter</button>
+    <button id="bConvite" class="botao">Abrir câmera e microfone</button>
+  </section>
+</main>
+
+<!-- ===================== 2) CAMARIM ===================== -->
+<main id="entrada" class="pagina oculto">
+  <section class="cartao camarim">
+    <p class="sobre">Camarim</p>
+    <h2>Confira como você vai aparecer</h2>
+    <div class="espelho">
+      <video id="local" autoplay playsinline muted></video>
+      <div class="sem-camera oculto" id="sem-camera">Câmera desligada</div>
+      <div class="vu" title="Fale algo: a barra deve se mexer"><span>Microfone</span><div><i id="vu"></i></div></div>
+    </div>
+    <label class="campo">Seu nome (aparece para o estúdio)<input id="nome" maxlength="40" placeholder="Ex.: Ana Souza" autocomplete="name"></label>
+    <div class="duas">
+      <label class="campo">Câmera<select id="cam"></select></label>
+      <label class="campo">Microfone<select id="mic"></select></label>
+    </div>
+    <ul class="checks">
+      <li>🎧 Fone de ouvido conectado</li>
+      <li>💡 Luz de frente para você</li>
+      <li>📶 Wi-Fi forte ou 4G/5G</li>
+    </ul>
+    <button id="entrar" class="botao">Entrar no estúdio</button>
+    <p id="erro" class="erro"></p>
+  </section>
+</main>
+
+<!-- ===================== 3) ESTÚDIO ===================== -->
+<main id="sala" class="sala oculto">
+  <div class="sala-topo">
+    <span id="selo" class="selo espera">Na espera</span>
+    <span id="aviso" class="aviso"></span>
+    <span class="espaco"></span>
+    <span id="rede" class="rede" title="Qualidade da sua conexão"><i></i><i></i><i></i><i></i></span>
+  </div>
+  <div id="falando" class="falando oculto"><span class="onda"><i></i><i></i><i></i></span>A produção está falando com você</div>
+  <div id="faixa-msg" class="faixa-msg oculto"></div>
+  <div class="area">
+    <div class="palco">
+      <div class="tela programa">
+        <video id="retorno" autoplay playsinline></video>
+        <span class="rot">PROGRAMA</span>
+        <button id="ouvir" class="ouvir oculto">🔊 Toque para ouvir o programa</button>
+      </div>
+      <div class="tela eu"><video id="local2" autoplay playsinline muted></video><span class="rot">VOCÊ</span><div id="contagem" class="contagem oculto"></div></div>
+    </div>
+    <aside class="lateral">
+      <section class="bloco-pessoas">
+        <h3>Na sala</h3>
+        <ul id="pessoas" class="pessoas"><li class="vazio">Só você por enquanto</li></ul>
+      </section>
+      <section class="chat" id="chat">
+        <h3>Produção <small id="chat-st">fale com o estúdio por aqui</small></h3>
+        <div class="chat-lista" id="chat-lista"><p class="sis">As mensagens da produção aparecem aqui.</p></div>
+        <div class="rapidas" id="rapidas">
+          <button type="button">✅ Tudo certo</button><button type="button">🔇 Não estou ouvindo</button><button type="button">📶 Minha internet está ruim</button><button type="button">⏳ Preciso de 1 minuto</button>
+        </div>
+        <form id="chat-form"><input id="chat-txt" maxlength="300" placeholder="Escreva para a produção…" autocomplete="off"><button class="botao pequeno">Enviar</button></form>
+      </section>
+    </aside>
+  </div>
+  <div class="volume"><span>Volume do programa</span><input id="vol" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume do programa"></div>
+  <nav class="dock">
+    <button id="bMic" class="ctl" title="Ligar/desligar microfone"><i>🎤</i><span>Microfone</span></button>
+    <button id="bCam" class="ctl" title="Ligar/desligar câmera"><i>📷</i><span>Câmera</span></button>
+    <button id="bVirar" class="ctl" title="Trocar câmera (frente/trás)"><i>🔄</i><span>Virar</span></button>
+    <button id="bTela" class="ctl oculto" title="Mostrar a sua tela"><i>🖥️</i><span>Tela</span></button>
+    <button id="bMao" class="ctl" title="Levantar a mão (avisa a produção)"><i>✋</i><span>Mão</span></button>
+    <button id="bChat" class="ctl" title="Falar com a produção"><i>💬</i><span>Produção</span><b id="naoLidas" class="badge oculto">0</b></button>
+    <button id="bSair" class="ctl sair" title="Sair do estúdio"><i>✕</i><span>Sair</span></button>
+  </nav>
+</main>
+
+<footer class="pe">AbelhaCall · AbelhaLive · ABELHA SOLUÇÕES</footer>
+<script src="/convidado.js"></script>
+<script>
+  // botão de instalar (Android/Chrome); no iPhone fica a dica do "Adicionar à tela inicial"
+  let pedido = null;
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); pedido = e; document.getElementById('bInstalar').classList.remove('oculto'); });
+  document.getElementById('bInstalar').onclick = async () => { if (!pedido) return; pedido.prompt(); await pedido.userChoice; pedido = null; document.getElementById('bInstalar').classList.add('oculto'); };
+  if (matchMedia('(display-mode: standalone)').matches) document.getElementById('dica-instalar').classList.add('oculto');
+</script>
+</body>
+</html>

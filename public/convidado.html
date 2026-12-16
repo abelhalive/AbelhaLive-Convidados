@@ -70,27 +70,40 @@
     <span class="espaco"></span>
     <span id="rede" class="rede" title="Qualidade da sua conexão"><i></i><i></i><i></i><i></i></span>
   </div>
+  <div id="falando" class="falando oculto"><span class="onda"><i></i><i></i><i></i></span>A produção está falando com você</div>
   <div id="faixa-msg" class="faixa-msg oculto"></div>
-  <div class="palco">
-    <div class="tela programa">
-      <video id="retorno" autoplay playsinline></video>
-      <span class="rot">PROGRAMA</span>
-      <button id="ouvir" class="ouvir oculto">🔊 Toque para ouvir o programa</button>
+  <div class="area">
+    <div class="palco">
+      <div class="tela programa">
+        <video id="retorno" autoplay playsinline></video>
+        <span class="rot">PROGRAMA</span>
+        <button id="ouvir" class="ouvir oculto">🔊 Toque para ouvir o programa</button>
+      </div>
+      <div class="tela eu"><video id="local2" autoplay playsinline muted></video><span class="rot">VOCÊ</span><div id="contagem" class="contagem oculto"></div></div>
     </div>
-    <div class="tela eu"><video id="local2" autoplay playsinline muted></video><span class="rot">VOCÊ</span></div>
+    <aside class="lateral">
+      <section class="bloco-pessoas">
+        <h3>Na sala</h3>
+        <ul id="pessoas" class="pessoas"><li class="vazio">Só você por enquanto</li></ul>
+      </section>
+      <section class="chat" id="chat">
+        <h3>Produção <small id="chat-st">fale com o estúdio por aqui</small></h3>
+        <div class="chat-lista" id="chat-lista"><p class="sis">As mensagens da produção aparecem aqui.</p></div>
+        <div class="rapidas" id="rapidas">
+          <button type="button">✅ Tudo certo</button><button type="button">🔇 Não estou ouvindo</button><button type="button">📶 Minha internet está ruim</button><button type="button">⏳ Preciso de 1 minuto</button>
+        </div>
+        <form id="chat-form"><input id="chat-txt" maxlength="300" placeholder="Escreva para a produção…" autocomplete="off"><button class="botao pequeno">Enviar</button></form>
+      </section>
+    </aside>
   </div>
   <div class="volume"><span>Volume do programa</span><input id="vol" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume do programa"></div>
-  <div class="chat oculto" id="chat">
-    <div class="chat-lista" id="chat-lista"></div>
-    <form id="chat-form"><input id="chat-txt" maxlength="300" placeholder="Mensagem para a produção…" autocomplete="off"><button class="botao pequeno">Enviar</button></form>
-  </div>
   <nav class="dock">
     <button id="bMic" class="ctl" title="Ligar/desligar microfone"><i>🎤</i><span>Microfone</span></button>
     <button id="bCam" class="ctl" title="Ligar/desligar câmera"><i>📷</i><span>Câmera</span></button>
     <button id="bVirar" class="ctl" title="Trocar câmera (frente/trás)"><i>🔄</i><span>Virar</span></button>
     <button id="bTela" class="ctl oculto" title="Mostrar a sua tela"><i>🖥️</i><span>Tela</span></button>
     <button id="bMao" class="ctl" title="Levantar a mão (avisa a produção)"><i>✋</i><span>Mão</span></button>
-    <button id="bChat" class="ctl" title="Falar com a produção"><i>💬</i><span>Produção</span></button>
+    <button id="bChat" class="ctl" title="Falar com a produção"><i>💬</i><span>Produção</span><b id="naoLidas" class="badge oculto">0</b></button>
     <button id="bSair" class="ctl sair" title="Sair do estúdio"><i>✕</i><span>Sair</span></button>
   </nav>
 </main>

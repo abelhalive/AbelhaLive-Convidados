@@ -14,13 +14,15 @@
  * ========================================================================== */
 const $ = (id) => document.getElementById(id);
 const sala = location.pathname.split('/').filter(Boolean).pop().toUpperCase();
+// repórter de rua (PWA em /r/CODIGO) ou convidado (/c/CODIGO): o estúdio sabe quem é quem
+const PAPEL = document.body.dataset.papel === 'reporter' ? 'reporter' : 'convidado';
 
 let local = null;          // MediaStream da câmera + microfone
 let ws = null;             // conexão com o servidor
 let pc = null;             // RTCPeerConnection com o AbelhaLive
 let ice = [];              // servidores STUN/TURN (vêm do servidor)
 let meuId = null, nome = '';
-let frente = true, saindo = false, avisoAtual = 'espera';
+let frente = PAPEL !== 'reporter', saindo = false, avisoAtual = 'espera';
 let telaStream = null;     // compartilhamento de tela (só computador)
 let nivelQualidade = 'alta';
 let timerQueda = null, timerStats = null;
@@ -30,7 +32,7 @@ function estado(texto, tipo = '') { const e = $('estado'); e.className = 'pilula
 
 // perfis de qualidade que o produtor pode escolher
 const QUALIDADE = {
-  alta:  { maxBitrate: 2500000, escala: 1 },
+  alta:  { maxBitrate: PAPEL === 'reporter' ? 4000000 : 2500000, escala: 1 },
   media: { maxBitrate: 1200000, escala: 1.5 },
   baixa: { maxBitrate: 550000, escala: 2 }
 };
@@ -41,12 +43,13 @@ if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && !/Androi
 // ---------------------------------------------------------------------------
 //  Câmera e microfone
 // ---------------------------------------------------------------------------
+const RES = PAPEL === 'reporter' ? [1920, 1080] : [1280, 720];
 async function abrirMidia() {
   const camId = $('cam').value, micId = $('mic').value;
   const novo = await navigator.mediaDevices.getUserMedia({
     video: camId
-      ? { deviceId: { exact: camId }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }
-      : { facingMode: frente ? 'user' : 'environment', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+      ? { deviceId: { exact: camId }, width: { ideal: RES[0] }, height: { ideal: RES[1] }, frameRate: { ideal: 30 } }
+      : { facingMode: frente ? 'user' : 'environment', width: { ideal: RES[0] }, height: { ideal: RES[1] }, frameRate: { ideal: 30 } },
     audio: { deviceId: micId ? { exact: micId } : undefined, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
   });
   // troca as faixas "a quente" se já estiver conectado (sem derrubar a conexão)
@@ -101,12 +104,16 @@ function medirSom() {
   } catch { /* navegador sem medidor: segue sem ele */ }
 }
 
-if ($('nome').value) $('ola').textContent = $('nome').value.split(' ')[0];
+if ($('nome').value && $('ola')) $('ola').textContent = $('nome').value.split(' ')[0];
+// PWA do repórter: guarda o app no celular (funciona como um aplicativo, sempre com o link fixo da emissora)
+if (PAPEL === 'reporter' && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
 $('bConvite').onclick = async () => {
+  if (PAPEL === 'reporter') localStorage.setItem('abelhalive-reporter', '1');
   $('convite').classList.add('oculto'); $('entrada').classList.remove('oculto');
   estado('No camarim', 'atencao');
   window.scrollTo(0, 0);
   if (!navigator.mediaDevices) { $('erro').textContent = 'Abra este link no Chrome, Safari ou Edge (o endereço precisa ser https).'; return; }
+  espiar();
   try { await abrirMidia(); await listarDispositivos(); estado('Câmera pronta', 'ok'); }
   catch (e) {
     estado('Permita câmera e microfone', 'atencao');
@@ -133,14 +140,27 @@ $('entrar').onclick = () => {
   conectar();
 };
 
+/** avisa o estúdio que alguém está no camarim (a produção vê "chegando") antes de entrar de fato */
+function espiar() {
+  try {
+    const w = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws');
+    w.onopen = () => w.send(JSON.stringify({ t: 'espiar', sala, nome: $('nome').value.trim(), papel: PAPEL, dispositivo: dispositivo() }));
+    w.onmessage = (e) => receber(JSON.parse(e.data));
+    w.onclose = () => { if (ws === w) ws = null; };
+    ws = w;
+  } catch { /* sem problema: entra do jeito normal */ }
+}
+
 function conectar() {
+  if (ws && ws.readyState === 1) { ws.onclose = fechou; ws.send(JSON.stringify({ t: 'entrar', sala, nome, papel: PAPEL, dispositivo: dispositivo() })); return; }
   ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws');
-  ws.onopen = () => ws.send(JSON.stringify({ t: 'entrar', sala, nome, dispositivo: dispositivo() }));
+  ws.onopen = () => ws.send(JSON.stringify({ t: 'entrar', sala, nome, papel: PAPEL, dispositivo: dispositivo() }));
   ws.onmessage = (e) => receber(JSON.parse(e.data));
-  ws.onclose = () => {
-    if (saindo) return;
-    if (meuId) { aviso('Conexão com o servidor perdida. Reconectando...'); setTimeout(conectar, 3000); }
-  };
+  ws.onclose = fechou;
+}
+function fechou() {
+  if (saindo) return;
+  if (meuId) { ws = null; aviso('Conexão com o servidor perdida. Reconectando...'); setTimeout(conectar, 3000); }
 }
 
 async function receber(m) {
@@ -167,8 +187,10 @@ async function receber(m) {
       else if (d.candidato) await pc.addIceCandidate(d.candidato);
     } catch { /* sinal fora de ordem: ignora */ }
   }
-  if (m.t === 'aviso') mostrarAviso(m.aviso);
-  if (m.t === 'mensagem') mostrarMensagem(m.texto);
+  if (m.t === 'aviso') mostrarAviso(m.aviso, m.segundos);
+  if (m.t === 'mensagem') mostrarMensagem(m.texto, m.todos);
+  if (m.t === 'participantes') mostrarPessoas(m.lista || [], m.eu);
+  if (m.t === 'falando') { $('falando').classList.toggle('oculto', !m.ligado); if (m.ligado && navigator.vibrate) navigator.vibrate(80); }
   if (m.t === 'qualidade') { nivelQualidade = m.nivel in QUALIDADE ? m.nivel : 'alta'; aplicarQualidade(); }
   if (m.t === 'fim') { saindo = true; encerrar(m.motivo); }
 }
@@ -257,7 +279,31 @@ function desenharRede(rtt, perda) {
 //  Avisos do produtor
 // ---------------------------------------------------------------------------
 function aviso(t) { $('aviso').textContent = t; }
-function mostrarAviso(a) {
+let timerContagem = null;
+function contagem(seg) {
+  clearInterval(timerContagem);
+  const c = $('contagem');
+  if (!seg) { c.classList.add('oculto'); return; }
+  let n = seg; c.textContent = n; c.classList.remove('oculto');
+  timerContagem = setInterval(() => { n--; if (n <= 0) { clearInterval(timerContagem); c.classList.add('oculto'); return; } c.textContent = n; }, 1000);
+}
+function mostrarPessoas(lista, eu) {
+  const ul = $('pessoas'); ul.innerHTML = '';
+  if (!lista.length) { ul.innerHTML = '<li class="vazio">Só você por enquanto</li>'; return; }
+  for (const p of lista) {
+    const li = document.createElement('li');
+    if (p.estado === 'aovivo') li.classList.add('vivo');
+    if (p.id === eu) li.classList.add('euMesmo');
+    const av = document.createElement('span'); av.className = 'av'; av.textContent = (p.nome || '?').trim().slice(0, 1).toUpperCase();
+    const nm = document.createElement('span'); nm.textContent = p.id === eu ? p.nome + ' (você)' : p.nome;
+    li.append(av, nm);
+    if (p.papel === 'reporter') { const t = document.createElement('span'); t.className = 'tag'; t.textContent = 'REPÓRTER'; li.append(t); }
+    const st = document.createElement('span'); st.className = 'st';
+    st.textContent = { aovivo: '● no ar', preparar: 'prepare-se', espera: 'esperando' }[p.estado] || 'conectando';
+    li.append(st); ul.append(li);
+  }
+}
+function mostrarAviso(a, segundos) {
   const mapa = {
     espera: ['espera', 'Na espera', 'Aguarde, você entra em breve.'],
     preparar: ['preparar', 'PREPARE-SE', 'Você entra no ar em instantes!'],
@@ -271,11 +317,13 @@ function mostrarAviso(a) {
   document.body.classList.toggle('no-ar', a === 'aovivo');
   if (a === 'aovivo') estado('AO VIVO', 'vivo'); else if (a === 'preparar') estado('Prepare-se', 'atencao'); else estado('No estúdio', 'ok');
   if (a === 'preparar' && navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  contagem(a === 'preparar' ? segundos : 0);
 }
-function mostrarMensagem(texto) {
+function mostrarMensagem(texto, todos) {
   const f = $('faixa-msg');
-  f.textContent = '💬 Produção: ' + texto; f.classList.remove('oculto');
-  addChat('Produção', texto, false);
+  f.textContent = (todos ? '📣 Produção (para todos): ' : '💬 Produção: ') + texto; f.classList.remove('oculto');
+  addChat('Produção', texto, false, todos);
+  if (!chatVisivel()) { naoLidas++; $('naoLidas').textContent = naoLidas; $('naoLidas').classList.remove('oculto'); }
   if (navigator.vibrate) navigator.vibrate(150);
   clearTimeout(f._t); f._t = setTimeout(() => f.classList.add('oculto'), 12000);
 }
@@ -311,17 +359,28 @@ $('bMao').onclick = () => {
   if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'mao', levantada: mao }));
   aviso(mao ? 'Mão levantada: a produção foi avisada.' : 'Mão abaixada.');
 };
-$('bChat').onclick = () => { $('chat').classList.toggle('oculto'); $('bChat').classList.toggle('ligado', !$('chat').classList.contains('oculto')); if (!$('chat').classList.contains('oculto')) $('chat-txt').focus(); };
-function addChat(quem, texto, eu) {
-  const p = document.createElement('p'); if (eu) p.className = 'eu';
-  const b = document.createElement('b'); b.textContent = quem + ':'; p.append(b, document.createTextNode(' ' + texto));
-  $('chat-lista').append(p); $('chat-lista').scrollTop = 1e9;
-}
-$('chat-form').onsubmit = (e) => {
-  e.preventDefault();
-  const t = $('chat-txt').value.trim(); if (!t || !ws || ws.readyState !== 1) return;
-  ws.send(JSON.stringify({ t: 'chat', texto: t })); addChat('Você', t, true); $('chat-txt').value = '';
+let naoLidas = 0;
+const chatVisivel = () => getComputedStyle($('chat')).display !== 'none';
+$('bChat').onclick = () => {
+  const ab = $('chat').classList.toggle('aberto');
+  $('bChat').classList.toggle('ligado', ab);
+  naoLidas = 0; $('naoLidas').classList.add('oculto');
+  if (chatVisivel()) { $('chat').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('chat-txt').focus(); }
 };
+function addChat(quem, texto, eu, todos) {
+  const lista = $('chat-lista'); const sis = lista.querySelector('.sis'); if (sis) sis.remove();
+  const p = document.createElement('p'); if (eu) p.className = 'eu'; if (todos) p.classList.add('todos');
+  const b = document.createElement('b'); b.textContent = quem + ':';
+  const h = document.createElement('small'); h.textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + (todos ? ' · para todos' : '');
+  p.append(b, document.createTextNode(' ' + texto), h);
+  lista.append(p); lista.scrollTop = 1e9;
+}
+function enviarChat(t) {
+  if (!t || !ws || ws.readyState !== 1) return;
+  ws.send(JSON.stringify({ t: 'chat', texto: t })); addChat('Você', t, true);
+}
+$('chat-form').onsubmit = (e) => { e.preventDefault(); enviarChat($('chat-txt').value.trim()); $('chat-txt').value = ''; };
+$('rapidas').onclick = (e) => { const b = e.target.closest('button'); if (b) enviarChat(b.textContent.replace(/^\S+\s/, '')); };
 
 // mantém a tela do celular acesa durante a live
 async function manterTelaLigada() {

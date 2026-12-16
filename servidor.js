@@ -66,8 +66,8 @@ function iceServers(nome = 'abelha') {
 // ---------------------------------------------------------------------------
 //  HTTP: página do convidado e arquivos estáticos
 // ---------------------------------------------------------------------------
-const ARQUIVOS = new Set(['convidado.js', 'convidado.css', 'logo.svg', 'atualizacao.json', 'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-latin-700-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2']);
-const TIPOS = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', json: 'application/json; charset=utf-8', woff2: 'font/woff2' };
+const ARQUIVOS = new Set(['convidado.js', 'convidado.css', 'logo.svg', 'sw.js', 'icone-192.png', 'icone-512.png', 'atualizacao.json', 'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-latin-700-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2']);
+const TIPOS = { webmanifest: 'application/manifest+json', html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', json: 'application/json; charset=utf-8', woff2: 'font/woff2' };
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -81,14 +81,23 @@ const server = http.createServer((req, res) => {
   if (url.pathname.startsWith('/enquete') || url.pathname.startsWith('/v/')) { enquetes.rota(req, res, url); return; }
   if (url.pathname === '/saude') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    return res.end(JSON.stringify({ ok: true, salas: salas.size, turn: !!process.env.TURN_SEGREDO, versao: '1.9.0', suporte: !!process.env.ABELHA_TOKEN }));
+    return res.end(JSON.stringify({ ok: true, salas: salas.size, turn: !!process.env.TURN_SEGREDO, versao: '1.10.0', suporte: !!process.env.ABELHA_TOKEN }));
   }
   let arq = null;
-  if (/^\/c\/[A-Z0-9]{4,12}\/?$/i.test(url.pathname)) arq = 'convidado.html';
+  // PWA do repórter: manifesto com o código da sala (link fixo da emissora)
+  const mm = /^\/r\/([A-Z0-9]{4,12})\/manifest\.webmanifest$/i.exec(url.pathname);
+  if (mm) {
+    const cod = mm[1].toUpperCase();
+    res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' });
+    return res.end(JSON.stringify({ name: 'AbelhaCall Repórter', short_name: 'Repórter', id: '/r/' + cod, start_url: '/r/' + cod, scope: '/', display: 'standalone', orientation: 'any', background_color: '#0C0D0F', theme_color: '#0C0D0F', lang: 'pt-BR',
+      description: 'Entrada ao vivo de repórter de rua no AbelhaLive', icons: [{ src: '/icone-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' }, { src: '/icone-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] }));
+  }
+  if (/^\/r\/[A-Z0-9]{4,12}\/?$/i.test(url.pathname)) arq = 'reporter.html';
+  else if (/^\/c\/[A-Z0-9]{4,12}\/?$/i.test(url.pathname)) arq = 'convidado.html';
   else if (ARQUIVOS.has(url.pathname.slice(1))) arq = url.pathname.slice(1);
   else if (url.pathname === '/') arq = 'inicio.html';
   if (!arq) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Não encontrado'); }
-  res.writeHead(200, { 'Content-Type': TIPOS[arq.split('.').pop()], 'Cache-Control': arq.endsWith('.html') ? 'no-cache' : 'public, max-age=300' });
+  res.writeHead(200, { 'Content-Type': TIPOS[arq.split('.').pop()], 'Cache-Control': arq.endsWith('.html') || arq === 'sw.js' ? 'no-cache' : 'public, max-age=300', ...(arq === 'sw.js' ? { 'Service-Worker-Allowed': '/' } : {}) });
   fs.createReadStream(path.join(PUB, arq)).on('error', () => res.end()).pipe(res);
 });
 
@@ -133,10 +142,20 @@ wss.on('connection', (ws, req) => {
       enviar(ws, { t: 'sala', sala: codigo, ice: iceServers('produtor') });
       log('sala aberta', codigo, ws.ip);
       // convidados que já estavam esperando: avisa o produtor e pede uma nova conexão
-      for (const [id, c] of s.convidados) { enviar(ws, { t: 'entrou', id, nome: c.nome }); enviar(c, { t: 'reiniciar' }); }
+      for (const [id, c] of s.convidados) { enviar(ws, { t: 'entrou', id, nome: c.nome, papel: c.tipo, dispositivo: c.dispositivo }); enviar(c, { t: 'reiniciar' }); }
+      for (const [id, v] of s.visitantes || []) enviar(ws, { t: 'camarim', id, nome: v.nome, papel: v.tipo });
       return;
     }
 
+    // ---- alguém abriu o link e está no camarim (ainda não entrou): o produtor já fica sabendo ----
+    if (m.t === 'espiar') {
+      const codigo = limparCodigo(m.sala);
+      const s = salas.get(codigo);
+      ws.id = ws.id || crypto.randomBytes(6).toString('hex'); ws.sala = codigo; ws.papel = 'visitante';
+      ws.nome = String(m.nome || '').replace(/[<>]/g, '').slice(0, 40); ws.tipo = m.papel === 'reporter' ? 'reporter' : 'convidado';
+      if (s) { s.visitantes = s.visitantes || new Map(); s.visitantes.set(ws.id, ws); enviar(s.host, { t: 'camarim', id: ws.id, nome: ws.nome, papel: ws.tipo, dispositivo: String(m.dispositivo || '').slice(0, 80) }); }
+      return;
+    }
     // ---- CONVIDADO entra na sala ----
     if (m.t === 'entrar') {
       const codigo = limparCodigo(m.sala);
@@ -146,11 +165,14 @@ wss.on('connection', (ws, req) => {
         return enviar(ws, { t: 'erro', codigo: 'sala-fechada', msg: 'A sala ainda não foi aberta pelo produtor. Fique nesta página: você entra sozinho assim que ela abrir.' });
       }
       if (s.convidados.size >= MAX_CONVIDADOS) return enviar(ws, { t: 'erro', msg: 'A sala está cheia.' });
-      ws.id = crypto.randomBytes(6).toString('hex'); ws.sala = codigo; ws.papel = 'convidado';
+      if (s.visitantes) s.visitantes.delete(ws.id);
+      ws.id = ws.id || crypto.randomBytes(6).toString('hex'); ws.sala = codigo; ws.papel = 'convidado';
       ws.nome = String(m.nome || 'Convidado').replace(/[<>]/g, '').slice(0, 40);
+      ws.tipo = m.papel === 'reporter' ? 'reporter' : 'convidado';
+      ws.dispositivo = String(m.dispositivo || '').slice(0, 80);
       s.convidados.set(ws.id, ws);
       enviar(ws, { t: 'ok', id: ws.id, ice: iceServers(ws.nome), produtorOnline: true });
-      enviar(s.host, { t: 'entrou', id: ws.id, nome: ws.nome, dispositivo: String(m.dispositivo || '').slice(0, 80) });
+      enviar(s.host, { t: 'entrou', id: ws.id, nome: ws.nome, papel: ws.tipo, dispositivo: ws.dispositivo });
       log('convidado entrou', codigo, ws.nome, ws.ip);
       return;
     }
@@ -168,11 +190,18 @@ wss.on('connection', (ws, req) => {
     } else if (m.t === 'chat' && ws.papel === 'convidado') {
       const texto = String(m.texto || '').replace(/[<>]/g, '').trim().slice(0, 300);
       if (texto) enviar(s.host, { t: 'chat', de: ws.id, texto });
-    } else if (ws.papel === 'host' && ['aviso', 'mensagem', 'qualidade'].includes(m.t)) {
-      const alvo = s.convidados.get(m.para);
-      if (m.t === 'aviso') enviar(alvo, { t: 'aviso', aviso: m.aviso });
-      if (m.t === 'mensagem') enviar(alvo, { t: 'mensagem', texto: String(m.texto || '').slice(0, 300) });
-      if (m.t === 'qualidade') enviar(alvo, { t: 'qualidade', nivel: m.nivel });
+    } else if (ws.papel === 'host' && m.t === 'participantes') {
+      // lista de quem está na sala (nome, no ar/esperando) para todos verem
+      const lista = (Array.isArray(m.lista) ? m.lista : []).slice(0, 20).map((x) => ({ id: String(x.id || ''), nome: String(x.nome || '').replace(/[<>]/g, '').slice(0, 40), estado: String(x.estado || '').slice(0, 12), papel: x.papel === 'reporter' ? 'reporter' : 'convidado' }));
+      for (const c of s.convidados.values()) enviar(c, { t: 'participantes', lista, eu: c.id });
+    } else if (ws.papel === 'host' && ['aviso', 'mensagem', 'qualidade', 'falando'].includes(m.t)) {
+      const alvos = m.para === 'todos' ? [...s.convidados.values()] : [s.convidados.get(m.para)];
+      for (const alvo of alvos) {
+        if (m.t === 'aviso') enviar(alvo, { t: 'aviso', aviso: m.aviso, segundos: Number(m.segundos) || 0 });
+        if (m.t === 'mensagem') enviar(alvo, { t: 'mensagem', texto: String(m.texto || '').slice(0, 300), todos: m.para === 'todos' });
+        if (m.t === 'falando') enviar(alvo, { t: 'falando', ligado: !!m.ligado });
+        if (m.t === 'qualidade') enviar(alvo, { t: 'qualidade', nivel: m.nivel });
+      }
     } else if (m.t === 'expulsar' && ws.papel === 'host') {
       const c = s.convidados.get(m.id);
       if (c) { enviar(c, { t: 'fim', motivo: m.motivo || 'Sua participação foi encerrada.' }); setTimeout(() => c.close(), 300); }
@@ -182,12 +211,13 @@ wss.on('connection', (ws, req) => {
   ws.on('close', () => {
     const s = salas.get(ws.sala); if (!s) return;
     if (ws.papel === 'convidado') { s.convidados.delete(ws.id); enviar(s.host, { t: 'saiu', id: ws.id }); }
+    if (ws.papel === 'visitante' && s.visitantes) { s.visitantes.delete(ws.id); enviar(s.host, { t: 'saiu-camarim', id: ws.id }); }
     if (ws.papel === 'host' && s.host === ws) {
       s.host = null;
       for (const c of s.convidados.values()) enviar(c, { t: 'aviso', aviso: 'produtor-saiu' });
       log('produtor saiu', ws.sala);
     }
-    if (!s.host && !s.convidados.size) salas.delete(ws.sala);
+    if (!s.host && !s.convidados.size && !(s.visitantes && s.visitantes.size)) salas.delete(ws.sala);
   });
 });
 
